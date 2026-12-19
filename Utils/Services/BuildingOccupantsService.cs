@@ -327,12 +327,9 @@ namespace FavoriteCims.Utils.Services
                 case ItemClass.Service.Disaster:
                     return FavCimsLang.Text("BuildingRescueOccupantsTitle");
 
-                case ItemClass.Service.Education when (buildingInfo.m_class.m_level == ItemClass.Level.Level1 || buildingInfo.m_class.m_level == ItemClass.Level.Level2):
-                    return FavCimsLang.Text("BuildingSchoolOccupantsTitle");
-
-                case ItemClass.Service.Education when FavCimsCore.IsUniversity(buildingId):
-                case ItemClass.Service.PlayerEducation when FavCimsCore.IsUniversity(buildingId):
-                    return FavCimsLang.Text("BuildingUniversityOccupantsTitle");
+                case ItemClass.Service.Education:
+                case ItemClass.Service.PlayerEducation:
+                    return FavCimsLang.Text(FavCimsCore.IsUniversity(buildingId) ? "BuildingUniversityOccupantsTitle" : "BuildingSchoolOccupantsTitle");
 
                 case ItemClass.Service.HealthCare:
                     return FavCimsLang.Text("BuildingMedicalOccupantsTitle");
