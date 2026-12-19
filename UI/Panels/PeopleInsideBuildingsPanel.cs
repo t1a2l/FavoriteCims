@@ -566,7 +566,7 @@ namespace FavoriteCims.UI.Panels
 
             float preferredHeight = Math.Max(50f, MeasureVisibleBodyContentHeight());
 
-            body.height = Math.Min(preferredHeight, Math.Min(400f, availableHeight));
+            body.height = Mathf.Floor(Math.Min(preferredHeight, Math.Min(400f, availableHeight)));
 
             height = title.height + body.height + footer.height;
             bodyBackground.height = body.height;
@@ -964,8 +964,8 @@ namespace FavoriteCims.UI.Panels
                 studentPlacements.Add(new RosterRowPlacement(row, isPresent));
             }
 
-            string presentTitle = isUniversity ? FavCimsLang.Text("BuildingSchoolStudentsPresentTitle") : FavCimsLang.Text("BuildingUniversityStudentsPresentTitle");
-            string awayTitle = isUniversity ? FavCimsLang.Text("BuildingSchoolStudentsAwayTitle") : FavCimsLang.Text("BuildingUniversityStudentsAwayTitle");
+            string presentTitle = isUniversity ? FavCimsLang.Text("BuildingUniversityStudentsPresentTitle") : FavCimsLang.Text("BuildingSchoolStudentsPresentTitle");
+            string awayTitle = isUniversity ? FavCimsLang.Text("BuildingUniversityStudentsAwayTitle") : FavCimsLang.Text("BuildingSchoolStudentsAwayTitle");
 
             studentSections.Apply(studentPlacements, presentTitle, awayTitle, FavCimsLang.Text("BuildingStudentsUnknownTitle"));
         }
