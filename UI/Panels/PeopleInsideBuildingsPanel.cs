@@ -643,9 +643,7 @@ namespace FavoriteCims.UI.Panels
                 return;
             }
 
-            var buildingInfo = buildingManager.m_buildings.m_buffer[BuildingID.Building].Info;
-
-            bool isUniversity = buildingInfo?.m_class != null && ((buildingInfo.m_class.m_service == ItemClass.Service.PlayerEducation && !FavCimsCore.IsAreaResidentalBuilding(BuildingID.Building)) || buildingInfo.m_class.m_service == ItemClass.Service.Education && buildingInfo.m_class.m_level == ItemClass.Level.Level3);
+            bool isUniversity = FavCimsCore.IsUniversity(BuildingID.Building);
 
             studentsPanelText.text = FavCimsLang.Text(isUniversity ? "BuildingUniversityStudentsTitle" : "BuildingSchoolStudentsTitle");
         }
@@ -944,8 +942,7 @@ namespace FavoriteCims.UI.Panels
                 return;
             }
 
-            var buildingInfo = buildingManager.m_buildings.m_buffer[buildingId].Info;
-            bool isUniversity = buildingInfo?.m_class != null && ((buildingInfo.m_class.m_service == ItemClass.Service.PlayerEducation && !FavCimsCore.IsAreaResidentalBuilding(buildingId)) || buildingInfo.m_class.m_service == ItemClass.Service.Education && buildingInfo.m_class.m_level == ItemClass.Level.Level3) ;
+            bool isUniversity = FavCimsCore.IsUniversity(buildingId);
 
             foreach (var row in studentRows)
             {

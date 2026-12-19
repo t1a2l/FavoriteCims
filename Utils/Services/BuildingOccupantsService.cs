@@ -330,8 +330,8 @@ namespace FavoriteCims.Utils.Services
                 case ItemClass.Service.Education when (buildingInfo.m_class.m_level == ItemClass.Level.Level1 || buildingInfo.m_class.m_level == ItemClass.Level.Level2):
                     return FavCimsLang.Text("BuildingSchoolOccupantsTitle");
 
-                case ItemClass.Service.Education when buildingInfo.m_class.m_level == ItemClass.Level.Level3:
-                case ItemClass.Service.PlayerEducation when !isAreaResidential:
+                case ItemClass.Service.Education when FavCimsCore.IsUniversity(buildingId):
+                case ItemClass.Service.PlayerEducation when FavCimsCore.IsUniversity(buildingId):
                     return FavCimsLang.Text("BuildingUniversityOccupantsTitle");
 
                 case ItemClass.Service.HealthCare:

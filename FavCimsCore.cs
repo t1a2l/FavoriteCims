@@ -379,6 +379,21 @@ namespace FavoriteCims
             return isBarracks || isDormitory;
         }
 
+        public static bool IsUniversity(ushort buildingId)
+        {
+            if (!TryReadClassificationInfo(buildingId, out BuildingInfo info))
+            {
+                return false;
+            }
+
+            if (info.m_class.m_service == ItemClass.Service.PlayerEducation)
+            {
+                return !IsAreaResidentalBuilding(buildingId);
+            }
+
+            return info.m_class.m_service == ItemClass.Service.Education && info.m_class.m_level == ItemClass.Level.Level3;
+        }
+
         public static class CimCareFlags
         {
             public const ushort NursingHome = 0x0400; // bit 10
