@@ -348,6 +348,9 @@ namespace FavoriteCims.Utils
 
                             ["BuildingHotelGuestsTitle"] = "Hotel guests",
                             ["BuildingHotelRoomTitle"] = "Hotel room ",
+                            ["BuildingHotelStandardRoomTitle"] = "Standard room ",
+                            ["BuildingHotelComfortRoomTitle"] = "Comfort room ",
+                            ["BuildingHotelSuiteTitle"] = "Suite ",
                             ["BuildingHotelGuestsTooltip"] = "Registered hotel guests",
 
                             ["BuildingNoHotelGuestsStatus"] = "No registered hotel guests",
@@ -798,6 +801,9 @@ namespace FavoriteCims.Utils
 
                             ["BuildingHotelGuestsTitle"] = "Hotel guests",
                             ["BuildingHotelRoomTitle"] = "Hotel room ",
+                            ["BuildingHotelStandardRoomTitle"] = "Standard room ",
+                            ["BuildingHotelComfortRoomTitle"] = "Comfort room ",
+                            ["BuildingHotelSuiteTitle"] = "Suite ",
                             ["BuildingHotelGuestsTooltip"] = "Registered hotel guests",
 
                             ["BuildingNoHotelGuestsStatus"] = "No registered hotel guests",
@@ -1248,6 +1254,9 @@ namespace FavoriteCims.Utils
 
                             ["BuildingHotelGuestsTitle"] = "Hotel guests",
                             ["BuildingHotelRoomTitle"] = "Hotel room ",
+                            ["BuildingHotelStandardRoomTitle"] = "Standard room ",
+                            ["BuildingHotelComfortRoomTitle"] = "Comfort room ",
+                            ["BuildingHotelSuiteTitle"] = "Suite ",
                             ["BuildingHotelGuestsTooltip"] = "Registered hotel guests",
 
                             ["BuildingNoHotelGuestsStatus"] = "No registered hotel guests",
@@ -1696,6 +1705,9 @@ namespace FavoriteCims.Utils
 
                         ["BuildingHotelGuestsTitle"] = "Hotel guests",
                         ["BuildingHotelRoomTitle"] = "Hotel room ",
+                        ["BuildingHotelStandardRoomTitle"] = "Standard room ",
+                        ["BuildingHotelComfortRoomTitle"] = "Comfort room ",
+                        ["BuildingHotelSuiteTitle"] = "Suite ",
                         ["BuildingHotelGuestsTooltip"] = "Registered hotel guests",
 
                         ["BuildingNoHotelGuestsStatus"] = "No registered hotel guests",
