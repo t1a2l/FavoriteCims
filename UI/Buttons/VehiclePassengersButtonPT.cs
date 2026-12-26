@@ -14,8 +14,17 @@ namespace FavoriteCims.UI.Buttons
 
         public UIPanel RefPanel;
 
-        private FavCimsVehiclePanelPT vehiclePanel;
         private bool initialized;
+
+        // The panel is shared with the buttons of the other info panels, only the button that opened it may close it.
+        private bool IsPanelOpen
+        {
+            get
+            {
+                var panel = FavCimsMainClass.PublicTransportPanel;
+                return panel != null && panel.isVisible && panel.RefPanel == RefPanel;
+            }
+        }
 
         private readonly VehicleManager vehicleManager = Singleton<VehicleManager>.instance;
 
@@ -43,18 +52,6 @@ namespace FavoriteCims.UI.Buttons
 
             AlignTo(RefPanel, Alignment);
 
-            vehiclePanel = FavCimsMainClass.FullScreenContainer.AddUIComponent<FavCimsVehiclePanelPT>();
-
-            if (vehiclePanel == null)
-            {
-                Utils.Debug.Warning("Cannot initialize VehiclePassengersButtonPT: public-transport panel could not be created.");
-                return;
-            }
-
-            vehiclePanel.VehicleID = InstanceID.Empty;
-            vehiclePanel.RefPanel = RefPanel;
-            vehiclePanel.Hide();
-
             eventClick += OnButtonClicked;
 
             initialized = true;
@@ -75,7 +72,7 @@ namespace FavoriteCims.UI.Buttons
 
         private void RefreshState()
         {
-            if (FavCimsMainClass.UnLoading || !isVisible || RefPanel == null || vehiclePanel == null)
+            if (FavCimsMainClass.UnLoading || !isVisible || RefPanel == null)
             {
                 DisableButton();
                 return;
@@ -89,7 +86,7 @@ namespace FavoriteCims.UI.Buttons
                 return;
             }
 
-            if (vehiclePanel.isVisible && vehiclePanel.VehicleID != current)
+            if (IsPanelOpen && FavCimsMainClass.PublicTransportPanel.VehicleID != current)
             {
                 CloseVehiclePanel();
             }
@@ -105,7 +102,7 @@ namespace FavoriteCims.UI.Buttons
             isEnabled = true;
             tooltip = tooltipKey;
 
-            if (vehiclePanel.isVisible)
+            if (IsPanelOpen)
             {
                 if (!hasFocus)
                 {
@@ -155,30 +152,35 @@ namespace FavoriteCims.UI.Buttons
 
             RefreshState();
 
-            if (!isEnabled || vehicleId.IsEmpty || vehiclePanel == null)
+            if (!isEnabled || vehicleId.IsEmpty)
             {
                 return;
             }
 
-            if (vehiclePanel.isVisible)
+            if (IsPanelOpen)
             {
                 CloseVehiclePanel();
                 return;
             }
 
-            vehiclePanel.VehicleID = vehicleId;
-            vehiclePanel.RefPanel = RefPanel;
-            vehiclePanel.Show();
+            var panel = FavCimsMainClass.GetOrCreatePublicTransportPanel();
+
+            if (panel == null)
+            {
+                return;
+            }
+
+            panel.Open(vehicleId, RefPanel);
 
             Focus();
         }
 
         private void CloseVehiclePanel()
         {
-            if (vehiclePanel != null)
+            if (IsPanelOpen)
             {
-                vehiclePanel.Hide();
-                vehiclePanel.VehicleID = InstanceID.Empty;
+                FavCimsMainClass.PublicTransportPanel.Hide();
+                FavCimsMainClass.PublicTransportPanel.VehicleID = InstanceID.Empty;
             }
 
             if (hasFocus)
@@ -200,12 +202,6 @@ namespace FavoriteCims.UI.Buttons
         {
             initialized = false;
             eventClick -= OnButtonClicked;
-
-            if (vehiclePanel != null)
-            {
-                Object.Destroy(vehiclePanel.gameObject);
-                vehiclePanel = null;
-            }
 
             base.OnDestroy();
         }

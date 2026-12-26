@@ -10,9 +10,6 @@ namespace FavoriteCims.UI.Panels
     public partial class FavCimsVehiclePanelPT : UIPanel
     {
         private const float RefreshInterval = 0.5f;
-        private const int MaxPassengerUnits = 20;
-        private const int MaxPassengerRows = MaxPassengerUnits * 5;
-
         private float refreshTimer = RefreshInterval;
 
         private bool hasActiveVehicle;
@@ -45,22 +42,19 @@ namespace FavoriteCims.UI.Panels
         private UISlicedSprite scrollbarTrack;
         private UISlicedSprite scrollbarThumb;
 
-        private UIPanel passengersPanel;
-        private UIPanel passengersPanelSubRow;
-        private UIButton passengersPanelIcon;
-        private UIButton passengersPanelText;
-
-        private readonly PassengersVehiclePanelRow[] passengerRows = new PassengersVehiclePanelRow[MaxPassengerRows];
-
         private UIComponent escButton;
         private MouseEventHandler escClickHandler;
 
         private readonly CompactCitizenRowContext rowContext = new();
 
-        public override void Start()
+        private OccupantListView occupantList;
+
+        public override void Awake()
         {
             try
             {
+                base.Awake();
+
                 width = 250f;
                 height = 0f;
                 name = "FavCimsVehiclePanelPT";
@@ -69,15 +63,16 @@ namespace FavoriteCims.UI.Panels
 
                 CreateTitle();
                 CreateBody();
-                CreatePassengerSection();
                 CreateScrollbar();
                 CreateFooter();
+
+                occupantList = new OccupantListView(bodyRows, CreateRow, BindRow);
 
                 SubscribeEscHandler();
             }
             catch (Exception ex)
             {
-                Utils.Debug.Error("Passengers Panel Start(): " + ex);
+                Utils.Debug.Error("Passengers Panel Awake(): " + ex);
             }
         }
 
@@ -136,62 +131,7 @@ namespace FavoriteCims.UI.Panels
             bodyRows = bodyBackground.AddUIComponent<UIScrollablePanel>();
             bodyRows.name = "BodyRows";
             bodyRows.width = bodyBackground.width - 24f;
-            bodyRows.autoLayoutDirection = LayoutDirection.Vertical;
-            bodyRows.autoLayout = true;
             bodyRows.relativePosition = new Vector3(12f, 0f);
-        }
-
-        private void CreatePassengerSection()
-        {
-            passengersPanel = bodyRows.AddUIComponent<UIPanel>();
-            passengersPanel.name = "LabelPanelPT0";
-            passengersPanel.width = 226f;
-            passengersPanel.height = 25f;
-            passengersPanel.autoLayoutDirection = LayoutDirection.Vertical;
-            passengersPanel.autoLayout = true;
-            passengersPanel.Hide();
-
-            passengersPanelSubRow = passengersPanel.AddUIComponent<UIPanel>();
-            passengersPanelSubRow.name = "TitlePanelPT0";
-            passengersPanelSubRow.width = 226f;
-            passengersPanelSubRow.height = 25f;
-            passengersPanelSubRow.atlas = MyAtlas.FavCimsAtlas;
-            passengersPanelSubRow.backgroundSprite = "BgRow2";
-
-            passengersPanelIcon = passengersPanelSubRow.AddUIComponent<UIButton>();
-            passengersPanelIcon.name = "LabelPanelIconPT0";
-            passengersPanelIcon.width = 17f;
-            passengersPanelIcon.height = 17f;
-            passengersPanelIcon.atlas = MyAtlas.FavCimsAtlas;
-            passengersPanelIcon.normalFgSprite = "PassengerIcon";
-            passengersPanelIcon.relativePosition = new Vector3(5f, 4f);
-
-            passengersPanelText = passengersPanelSubRow.AddUIComponent<UIButton>();
-            passengersPanelText.name = "LabelPanelTextPT0";
-            passengersPanelText.width = 200f;
-            passengersPanelText.height = 25f;
-            passengersPanelText.textVerticalAlignment = UIVerticalAlignment.Middle;
-            passengersPanelText.textHorizontalAlignment = UIHorizontalAlignment.Left;
-            passengersPanelText.playAudioEvents = true;
-            passengersPanelText.font = UIDynamicFont.FindByName("OpenSans-Regular");
-            passengersPanelText.font.size = 15;
-            passengersPanelText.textScale = 0.8f;
-            passengersPanelText.useDropShadow = true;
-            passengersPanelText.dropShadowOffset = new Vector2(1f, -1f);
-            passengersPanelText.dropShadowColor = new Color32(0, 0, 0, 0);
-            passengersPanelText.textPadding = new RectOffset(5, 5, 0, 0);
-            passengersPanelText.textColor = new Color32(51, 51, 51, 160);
-            passengersPanelText.isInteractive = false;
-            passengersPanelText.relativePosition = new Vector3(passengersPanelIcon.relativePosition.x + passengersPanelIcon.width, 1f);
-
-            for (int i = 0; i < MaxPassengerRows; i++)
-            {
-                passengerRows[i] = CreateOwnedRow<PassengersVehiclePanelRow>();
-                passengerRows[i].name = "RowPanelPT" + i;
-                passengerRows[i].OnVehicle = 0;
-                passengerRows[i].citizen = 0;
-                passengerRows[i].Hide();
-            }
         }
 
         private void CreateScrollbar()
@@ -276,6 +216,19 @@ namespace FavoriteCims.UI.Panels
             Hide();
         }
 
+        /// <summary>Shows the passengers of a vehicle next to its info panel.</summary>
+        public void Open(InstanceID vehicle, UIPanel sourcePanel)
+        {
+            // The panel is shared by two vehicle info panels, so it can still hold another vehicle.
+            ClearOccupants();
+
+            VehicleID = vehicle;
+            RefPanel = sourcePanel;
+            refreshTimer = RefreshInterval;
+
+            Show();
+        }
+
         public override void Update()
         {
             if (FavCimsMainClass.UnLoading)
@@ -338,24 +291,6 @@ namespace FavoriteCims.UI.Panels
             scrollbarTrack.size = scrollbarTrack.parent.size;
         }
 
-
-        private void AssignPassenger(int rowNumber, uint citizenId)
-        {
-            var row = passengerRows[rowNumber];
-
-            if (row == null)
-            {
-                return;
-            }
-
-            CimsOnPTVeh[citizenId] = VehicleID.Vehicle;
-
-            row.citizen = citizenId;
-            row.OnVehicle = VehicleID.Vehicle;
-            row.firstRun = true;
-            row.Show();
-        }
-
         private void ClearOccupants()
         {
             if (!hasActiveVehicle)
@@ -369,15 +304,7 @@ namespace FavoriteCims.UI.Panels
             {
                 CimsOnPTVeh.Clear();
 
-                for (int i = 0; i < MaxPassengerRows; i++)
-                {
-                    if (passengerRows[i] != null)
-                    {
-                        ResetPassengerRow(passengerRows[i]);
-                    }
-                }
-
-                passengersPanel?.Hide();    
+                occupantList.Clear();
             }
             catch (Exception ex)
             {
@@ -388,14 +315,6 @@ namespace FavoriteCims.UI.Panels
                 hasActiveVehicle = false;
                 Wait = false;
             }
-        }
-
-        private void ResetPassengerRow(PassengersVehiclePanelRow row)
-        {
-            row.Hide();
-            row.citizen = 0;
-            row.OnVehicle = 0;
-            row.firstRun = true;
         }
 
         public override void OnDestroy()
@@ -421,13 +340,18 @@ namespace FavoriteCims.UI.Panels
             refreshTimer = RefreshInterval;
         }
 
-        private TRow CreateOwnedRow<TRow>() where TRow : CompactCitizenPanelRow
+        private CompactCitizenPanelRow CreateRow()
         {
-            var row = bodyRows.AddUIComponent<TRow>();
+            var row = bodyRows.AddUIComponent<PassengersVehiclePanelRow>();
 
             row.BindOwner(rowContext);
 
             return row;
+        }
+
+        private void BindRow(CompactCitizenPanelRow row, OccupantListEntry entry)
+        {
+            ((PassengersVehiclePanelRow)row).OnVehicle = VehicleID.Vehicle;
         }
 
         private void RunWithRowsPaused(Action action)

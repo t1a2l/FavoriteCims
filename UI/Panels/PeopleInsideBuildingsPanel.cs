@@ -12,12 +12,6 @@ namespace FavoriteCims.UI.Panels
     public partial class PeopleInsideBuildingsPanel : UIPanel
     {
         private const float RefreshInterval = 0.5f;
-        private const int MaxHouseHolds = 40;
-        private const int MaxWorkersUnits = 20;
-        private const int MaxStudentUnits = 20;
-        private const int MaxVisitorsUnits = 20;
-        private const int MaxHotelRooms = 40;
-        private const int CitizensPerUnit = 5;
 
         private float refreshTimer = RefreshInterval;
 
@@ -42,31 +36,6 @@ namespace FavoriteCims.UI.Panels
 
         private readonly BuildingManager buildingManager = Singleton<BuildingManager>.instance;
 
-        private readonly UIPanel[] residentialPanels = new UIPanel[MaxHouseHolds];
-        private readonly UIButton[] residentialPanelIcons = new UIButton[MaxHouseHolds];
-        private readonly UIButton[] residentialPanelTexts = new UIButton[MaxHouseHolds];
-        private readonly ResidentialBuildingPanelRow[] residentialRows = new ResidentialBuildingPanelRow[MaxHouseHolds * CitizensPerUnit];
-
-        private UIPanel workersPanel;
-        private UIButton workersPanelIcon;
-        private UIButton workersPanelText;
-        private readonly WorkersBuildingPanelRow[] workerRows = new WorkersBuildingPanelRow[MaxWorkersUnits * CitizensPerUnit];
-
-        private UIPanel studentsPanel;
-        private UIButton studentsPanelIcon;
-        private UIButton studentsPanelText;
-        private readonly StudentsBuildingPanelRow[] studentRows = new StudentsBuildingPanelRow[MaxStudentUnits * CitizensPerUnit];
-
-        private UIPanel visitorsPanel;
-        private UIButton visitorsPanelIcon;
-        private UIButton visitorsPanelText;
-        private readonly VisitorsBuildingPanelRow[] visitorRows = new VisitorsBuildingPanelRow[MaxVisitorsUnits * CitizensPerUnit];
-
-        private readonly UIPanel[] hotelRoomPanels = new UIPanel[MaxHotelRooms];
-        private readonly UIButton[] hotelRoomIcons = new UIButton[MaxHotelRooms];
-        private readonly UIButton[] hotelRoomTexts = new UIButton[MaxHotelRooms];
-        private readonly HotelBuildingPanelRow[] hotelRoomRows = new HotelBuildingPanelRow[MaxHotelRooms];
-
         private UIPanel title;
         private UITextureSprite titleBackground;
         private UIButton titleBuildingName;
@@ -88,21 +57,7 @@ namespace FavoriteCims.UI.Panels
 
         private readonly CompactCitizenRowContext rowContext = new();
 
-        private readonly List<Action> collapseChangedHandlers = [];
-
-        private readonly List<RosterRowPlacement> workerPlacements = [];
-
-        private RosterSectionsLayout workerSections;
-
-        private readonly List<RosterRowPlacement> studentPlacements = [];
-
-        private RosterSectionsLayout studentSections;
-
-        private readonly List<BuildingSectionCollapse> householdCollapses = [];
-
-        private BuildingSectionCollapse visitorCollapse;
-
-        private readonly List<BuildingSectionCollapse> hotelRoomCollapses = [];
+        private OccupantListView occupantList;
 
         public override void Awake()
         {
@@ -118,53 +73,10 @@ namespace FavoriteCims.UI.Panels
 
                 CreateTitle();
                 CreateBody();
-                CreateResidentialSection();
-                CreateWorkerSection();
-                CreateStudentSection();
-                CreateGuestSection();
-                CreateHotelSection();
                 CreateScrollbar();
                 CreateFooter();
 
-                for (int i = 0; i < residentialPanels.Length; i++)
-                {
-                    var collapse = new BuildingSectionCollapse(residentialPanels[i], "ResidentialCollapse" + i, residentialPanelTexts[i]);
-
-                    Action residentialHandler = () => MeasureVisibleBodyContentHeight();
-
-                    collapseChangedHandlers.Add(residentialHandler);
-                    collapse.StateChanged += residentialHandler;
-                    householdCollapses.Add(collapse);
-                }
-
-                workerSections = new RosterSectionsLayout(bodyRows, workersPanel, workersPanelText);
-
-                Action workerHandler = () => MeasureVisibleBodyContentHeight();
-                collapseChangedHandlers.Add(workerHandler);
-                workerSections.SectionsChanged += workerHandler;
-
-                visitorCollapse = new BuildingSectionCollapse(visitorsPanel, "VisitorCollapse", visitorsPanelText);
-
-                Action visitHandler = () => MeasureVisibleBodyContentHeight();
-                collapseChangedHandlers.Add(visitHandler);
-                visitorCollapse.StateChanged += visitHandler;
-
-                for (int i = 0; i < hotelRoomPanels.Length; i++)
-                {
-                    var collapse = new BuildingSectionCollapse(hotelRoomPanels[i], "HotelRoomCollapse" + i, hotelRoomTexts[i]);
-
-                    Action hotelHandler = () => MeasureVisibleBodyContentHeight();
-
-                    collapseChangedHandlers.Add(hotelHandler);
-                    collapse.StateChanged += hotelHandler;
-                    hotelRoomCollapses.Add(collapse);
-                }
-
-                studentSections = new RosterSectionsLayout(bodyRows, studentsPanel, studentsPanelText);
-
-                Action studentHandler = () => MeasureVisibleBodyContentHeight();
-                collapseChangedHandlers.Add(studentHandler);
-                studentSections.SectionsChanged += studentHandler;
+                occupantList = new OccupantListView(bodyRows, CreateRow, BindRow);
 
                 SubscribeEscHandler();
             }
@@ -229,172 +141,7 @@ namespace FavoriteCims.UI.Panels
             bodyRows = bodyBackground.AddUIComponent<UIScrollablePanel>();
             bodyRows.name = "BodyRows";
             bodyRows.width = bodyBackground.width - 24f;
-            bodyRows.autoLayoutDirection = LayoutDirection.Vertical;
-            bodyRows.autoLayout = true;
             bodyRows.relativePosition = new Vector3(12f, 0f);
-        }
-
-        private void CreateResidentialSection()
-        {
-            int rowIndex = 0;
-
-            for (int unitIndex = 0; unitIndex < MaxHouseHolds; unitIndex++)
-            {
-                var panel = CreateGroupHeader("Residential", unitIndex, "HomeIcon", FavCimsLang.Text("BuildingHouseholdTitle") + " " + (unitIndex + 1));
-
-                residentialPanels[unitIndex] = panel.Panel;
-                residentialPanelIcons[unitIndex] = panel.Icon;
-                residentialPanelTexts[unitIndex] = panel.Text;
-
-                for (int citizenIndex = 0; citizenIndex < CitizensPerUnit; citizenIndex++)
-                {
-                    var row = CreateOwnedRow<ResidentialBuildingPanelRow>();
-                    row.name = "RowResidential" + rowIndex;
-                    row.OnBuilding = 0;
-                    row.citizen = 0;
-                    row.LocType = Citizen.Location.Home;
-                    row.Hide();
-
-                    residentialRows[rowIndex] = row;
-                    rowIndex++;
-                }
-            }
-        }
-
-        private void CreateWorkerSection()
-        {
-            var header = CreateGroupHeader("Workers", 0, "WorkersIcon", FavCimsLang.Text("BuildingWorkersTitle"));
-
-            workersPanel = header.Panel;
-            workersPanelIcon = header.Icon;
-            workersPanelText = header.Text;
-
-            for (int i = 0; i < workerRows.Length; i++)
-            {
-                var row = CreateOwnedRow<WorkersBuildingPanelRow>();
-                row.name = "RowWorkers" + i;
-                row.OnBuilding = 0;
-                row.citizen = 0;
-                row.LocType = Citizen.Location.Work;
-                row.Hide();
-
-                workerRows[i] = row;
-            }
-        }
-
-        private void CreateStudentSection()
-        {
-            var header = CreateGroupHeader("Students", 0, "StudyIcon", FavCimsLang.Text("BuildingStudentsTitle"));
-
-            studentsPanel = header.Panel;
-            studentsPanelIcon = header.Icon;
-            studentsPanelText = header.Text;
-
-            studentsPanelIcon.atlas = UIView.GetAView().defaultAtlas;
-            studentsPanelIcon.normalFgSprite = "IconPolicySchoolsOut";
-
-            for (int i = 0; i < studentRows.Length; i++)
-            {
-                var row = CreateOwnedRow<StudentsBuildingPanelRow>();
-
-                row.name = "RowStudents" + i;
-                row.OnBuilding = 0;
-                row.citizen = 0;
-                row.LocType = Citizen.Location.Work;
-                row.Hide();
-
-                studentRows[i] = row;
-            }
-        }
-
-        private void CreateGuestSection()
-        {
-            var header = CreateGroupHeader("Visitors", 0, "VisitorsIcon", FavCimsLang.Text("BuildingVisitorsTitle"));
-
-            visitorsPanel = header.Panel;
-            visitorsPanelIcon = header.Icon;
-            visitorsPanelText = header.Text;
-
-            for (int i = 0; i < visitorRows.Length; i++)
-            {
-                var row = CreateOwnedRow<VisitorsBuildingPanelRow>();
-                row.name = "RowVisitors" + i;
-                row.OnBuilding = 0;
-                row.citizen = 0;
-                row.LocType = Citizen.Location.Visit;
-                row.Hide();
-
-                visitorRows[i] = row;
-            }
-        }
-
-        private void CreateHotelSection()
-        {
-            for (int roomIndex = 0; roomIndex < MaxHotelRooms; roomIndex++)
-            {
-                var header = CreateGroupHeader("HotelGuests", roomIndex, "HomeIcon", FavCimsLang.Text("BuildingHotelRoomTitle") + " " + (roomIndex + 1));
-
-                hotelRoomPanels[roomIndex] = header.Panel;
-                hotelRoomIcons[roomIndex] = header.Icon;
-                hotelRoomTexts[roomIndex] = header.Text;
-
-                var row = CreateOwnedRow<HotelBuildingPanelRow>();
-                row.name = "Row_HotelGuests" + roomIndex;
-                row.OnBuilding = 0;
-                row.citizen = 0;
-                row.LocType = Citizen.Location.Hotel;
-                row.Hide();
-
-                hotelRoomRows[roomIndex] = row;
-            }
-        }
-
-        private GroupHeader CreateGroupHeader(string category, int index, string iconSprite, string labelText)
-        {
-            var panel = bodyRows.AddUIComponent<UIPanel>();
-            panel.name = $"LabelPanel{category}{index}";
-            panel.width = 226f;
-            panel.height = 25f;
-            panel.autoLayout = false;
-            panel.relativePosition = Vector3.zero;
-            panel.atlas = MyAtlas.FavCimsAtlas;
-            panel.backgroundSprite = "BgRow2";
-            panel.Hide();
-
-            var icon = panel.AddUIComponent<UIButton>();
-
-            icon.name = $"LabelPanelIcon{category}{index}";
-            icon.width = 17f;
-            icon.height = 17f;
-            icon.atlas = MyAtlas.FavCimsAtlas;
-            icon.normalFgSprite = iconSprite;
-            icon.relativePosition = new Vector3(5f, 4f);
-
-            var text = panel.AddUIComponent<UIButton>();
-
-            text.name = $"LabelPanelText{category}{index}";
-            text.width = 200f;
-            text.height = 25f;
-            text.font = UIDynamicFont.FindByName("OpenSans-Regular");
-            text.textScale = 0.8f;
-            text.textHorizontalAlignment = UIHorizontalAlignment.Left;
-            text.textVerticalAlignment = UIVerticalAlignment.Middle;
-            text.textPadding = new RectOffset(5, 5, 0, 0);
-            text.wordWrap = false;
-
-            text.textColor = new Color32(51, 51, 51, 160);
-            
-            text.useDropShadow = true;
-            text.dropShadowOffset = new Vector2(1f, -1f);
-            text.dropShadowColor = new Color32(0, 0, 0, 0);
-            
-            text.isInteractive = false;
-            text.playAudioEvents = true;
-            text.relativePosition = new Vector3(icon.relativePosition.x + icon.width, 1f);
-
-            text.text = labelText;
-
-            return new GroupHeader(panel, icon, text);
         }
 
         private void CreateScrollbar()
@@ -479,6 +226,19 @@ namespace FavoriteCims.UI.Panels
             Hide();
         }
 
+        /// <summary>Shows the occupants of a building next to its info panel.</summary>
+        public void Open(InstanceID building, UIPanel sourcePanel)
+        {
+            // The panel is shared by all building info panels, so it can still hold another building.
+            ClearPanel();
+
+            BuildingID = building;
+            RefPanel = sourcePanel;
+            refreshTimer = RefreshInterval;
+
+            Show();
+        }
+
         public override void Update()
         {
             if (FavCimsMainClass.UnLoading)
@@ -533,16 +293,7 @@ namespace FavoriteCims.UI.Panels
 
             hasActiveBuilding = true;
 
-            RunWithRowsPaused(() =>
-            {
-                RefreshFromSnapshot(snapshot);
-
-                RefreshWorkerSections();
-                RefreshStudentSections();
-
-                // Keep your existing global-order call here, if present.
-                // It must also include studentSections; see below.
-            });
+            RunWithRowsPaused(() => RefreshFromSnapshot(snapshot));
 
             // Measure the new headers and row arrangement immediately.
             UpdateLayout();
@@ -564,7 +315,7 @@ namespace FavoriteCims.UI.Panels
 
             float availableHeight = Math.Max(0f, RefPanel.height - 15f - title.height - footer.height);
 
-            float preferredHeight = Math.Max(50f, MeasureVisibleBodyContentHeight());
+            float preferredHeight = Math.Max(50f, occupantList.ContentHeight);
 
             body.height = Mathf.Floor(Math.Min(preferredHeight, Math.Min(400f, availableHeight)));
 
@@ -579,144 +330,25 @@ namespace FavoriteCims.UI.Panels
             scrollbarTrack.size = scrollbarTrack.parent.size;
         }
 
-        private void AssignBuildingRow(ResidentialBuildingPanelRow row, uint citizenId, Citizen.Location location, HashSet<uint> currentOccupants)
-        {
-            if (row == null || citizenId == 0)
-            {
-                return;
-            }
-
-            CimsOnBuilding[citizenId] = BuildingID.Building;
-            currentOccupants.Add(citizenId);
-
-            row.citizen = citizenId;
-            row.OnBuilding = BuildingID.Building;
-            row.LocType = location;
-            row.firstRun = true;
-            row.Show();
-        }
-
-
-        private void UpdateVisitorHeader(BuildingOccupantsSnapshot snapshot)
+        private OccupantListEntry CreateVisitorHeader(string sectionKey)
         {
             var buildingInfo = buildingManager.m_buildings.m_buffer[BuildingID.Building].Info;
 
             if (buildingInfo == null || buildingInfo.m_class == null)
             {
-                visitorsPanelIcon.normalFgSprite = "GuestsIcon";
-                visitorsPanelText.text = FavCimsLang.Text("BuildingVisitorsTitle");
-                return;
+                return OccupantListEntry.Header(sectionKey, MyAtlas.FavCimsAtlas, "GuestsIcon", FavCimsLang.Text("BuildingVisitorsTitle"));
             }
 
-            bool hasVisitorRows = snapshot.HasVisitors;
-
-            switch (buildingInfo.m_class.m_service)
+            return buildingInfo.m_class.m_service switch
             {
-                case ItemClass.Service.PoliceDepartment when buildingInfo.m_class.m_subService != ItemClass.SubService.PoliceDepartmentBank:
-                    visitorsPanelIcon.atlas = MyAtlas.FavCimsAtlas;
-                    visitorsPanelIcon.normalFgSprite = "CitizenArrestedIcon";
-                    visitorsPanelText.text = hasVisitorRows ? FavCimsLang.Text("BuildingDetaineesTitle") : FavCimsLang.Text("BuildingNoDetaineesPresentStatus");
-                    break;
+                ItemClass.Service.PoliceDepartment when buildingInfo.m_class.m_subService != ItemClass.SubService.PoliceDepartmentBank
+                    => OccupantListEntry.Header(sectionKey, MyAtlas.FavCimsAtlas, "CitizenArrestedIcon", FavCimsLang.Text("BuildingDetaineesTitle")),
 
-                case ItemClass.Service.HealthCare when !FavCimsCore.IsCimCareBuilding(BuildingID.Building):
-                    visitorsPanelIcon.atlas = UIView.GetAView().defaultAtlas;
-                    visitorsPanelIcon.normalFgSprite = "SubBarHealthcareDefault";
-                    visitorsPanelText.text = hasVisitorRows ? FavCimsLang.Text("BuildingPatientsTitle") : FavCimsLang.Text("BuildingNoPatientsPresentStatus");
-                    break;
+                ItemClass.Service.HealthCare when !FavCimsCore.IsCimCareBuilding(BuildingID.Building)
+                    => OccupantListEntry.Header(sectionKey, UIView.GetAView().defaultAtlas, "SubBarHealthcareDefault", FavCimsLang.Text("BuildingPatientsTitle")),
 
-                default:
-                    visitorsPanelIcon.atlas = MyAtlas.FavCimsAtlas;
-                    visitorsPanelIcon.normalFgSprite = "GuestsIcon";
-                    visitorsPanelText.text = hasVisitorRows ? FavCimsLang.Text("BuildingVisitorsTitle") : FavCimsLang.Text("BuildingNoVisitorsPresentStatus");
-                    break;
-            }
-        }
-
-        private void UpdateStudentHeader(BuildingOccupantsSnapshot snapshot)
-        {
-            studentsPanelIcon.atlas = UIView.GetAView().defaultAtlas;
-            studentsPanelIcon.normalFgSprite = "IconPolicySchoolsOut";
-
-            if (!snapshot.HasStudents)
-            {
-                studentsPanelText.text = FavCimsLang.Text("BuildingNoStudentsStatus");
-                return;
-            }
-
-            bool isUniversity = FavCimsCore.IsUniversity(BuildingID.Building);
-
-            studentsPanelText.text = FavCimsLang.Text(isUniversity ? "BuildingUniversityStudentsTitle" : "BuildingSchoolStudentsTitle");
-        }
-
-        private void RemoveFormerOccupants(HashSet<uint> currentOccupants)
-        {
-            List<uint> formerOccupants = null;
-
-            foreach (var occupant in CimsOnBuilding)
-            {
-                if (!currentOccupants.Contains(occupant.Key))
-                {
-                    (formerOccupants ??= []).Add(occupant.Key);
-                }
-            }
-
-            if (formerOccupants != null)
-            {
-                foreach (uint citizenId in formerOccupants)
-                {
-                    CimsOnBuilding.Remove(citizenId);
-                }
-            }
-
-            for (int i = 0; i < residentialRows.Length; i++)
-            {
-                var row = residentialRows[i];
-
-                if (row != null && (row.citizen == 0 || !currentOccupants.Contains(row.citizen)))
-                {
-                    ResetBuildingRow(row);
-                }
-            }
-
-            for (int i = 0; i < workerRows.Length; i++)
-            {
-                var row = workerRows[i];
-
-                if (row != null && (row.citizen == 0 || !currentOccupants.Contains(row.citizen)))
-                {
-                    ResetBuildingRow(row);
-                }
-            }
-
-            for (int i = 0; i < studentRows.Length; i++)
-            {
-                var row = studentRows[i];
-
-                if (row != null && (row.citizen == 0 || !currentOccupants.Contains(row.citizen)))
-                {
-                    ResetBuildingRow(row);
-                }
-            }
-
-            for (int i = 0; i < visitorRows.Length; i++)
-            {
-                var row = visitorRows[i];
-
-                if (row != null && (row.citizen == 0 || !currentOccupants.Contains(row.citizen)))
-                {
-                    ResetBuildingRow(row);
-                }
-            }
-
-            for (int i = 0; i < hotelRoomRows.Length; i++)
-            {
-                var row = hotelRoomRows[i];
-
-                if (row != null && (row.citizen == 0 || !currentOccupants.Contains(row.citizen)))
-                {
-                    ResetBuildingRow(row);
-                }
-            }
+                _ => OccupantListEntry.Header(sectionKey, MyAtlas.FavCimsAtlas, "GuestsIcon", FavCimsLang.Text("BuildingVisitorsTitle")),
+            };
         }
 
         private void ClearPanel()
@@ -736,79 +368,7 @@ namespace FavoriteCims.UI.Panels
                 VisitorsCount = 0;
                 HotelGuestsCount = 0;
 
-                for (int i = 0; i < residentialRows.Length; i++)
-                {
-                    if (residentialRows[i] != null)
-                    {
-                        ResetBuildingRow(residentialRows[i]);
-                    }
-                }
-
-                for (int i = 0; i < workerRows.Length; i++)
-                {
-                    if (workerRows[i] != null)
-                    {
-                        ResetBuildingRow(workerRows[i]);
-                    }
-                }
-
-                for (int i = 0; i < studentRows.Length; i++)
-                {
-                    if (studentRows[i] != null)
-                    {
-                        ResetBuildingRow(studentRows[i]);
-                    }
-                }
-
-                for (int i = 0; i < visitorRows.Length; i++)
-                {
-                    if (visitorRows[i] != null)
-                    {
-                        ResetBuildingRow(visitorRows[i]);
-                    }
-                }
-
-                for (int i = 0; i < hotelRoomRows.Length; i++)
-                {
-                    if (hotelRoomRows[i] != null)
-                    {
-                        ResetBuildingRow(hotelRoomRows[i]);
-                    }
-                }
-
-                for (int i = 0; i < MaxHouseHolds; i++)
-                {
-                    residentialPanels[i]?.Hide();
-                }
-
-                for (int i = 0; i < MaxHotelRooms; i++)
-                {
-                    hotelRoomPanels[i]?.Hide();
-                }
-
-                workersPanel?.Hide();
-                studentsPanel?.Hide();
-                visitorsPanel?.Hide();
-
-                workerPlacements.Clear();
-                workerSections?.Hide();
-                workerSections?.ResetCollapseStates();
-
-                studentPlacements.Clear();
-                studentSections?.Hide();
-                studentSections?.ResetCollapseStates();
-
-                foreach (var collapse in householdCollapses)
-                {
-                    collapse.Reset();
-                }
-
-                visitorCollapse?.Reset();
-
-                foreach (var collapse in hotelRoomCollapses)
-                {
-                    collapse.Reset();
-                }
+                occupantList.Clear();
             }
             catch (Exception ex)
             {
@@ -821,15 +381,6 @@ namespace FavoriteCims.UI.Panels
             }
         }
 
-        private void ResetBuildingRow(ResidentialBuildingPanelRow row)
-        {
-            row.Hide();
-            row.citizen = 0;
-            row.OnBuilding = 0;
-            row.LocType = Citizen.Location.Home;
-            row.firstRun = true;
-        }
-
         public override void OnDestroy()
         {
             if (escButton != null && escClickHandler != null)
@@ -840,16 +391,7 @@ namespace FavoriteCims.UI.Panels
             escButton = null;
             escClickHandler = null;
 
-            UnsubscribeCollapseHandlers();
-
             base.OnDestroy();
-        }
-
-        private readonly struct GroupHeader(UIPanel panel, UIButton icon, UIButton text)
-        {
-            public UIPanel Panel { get; } = panel;
-            public UIButton Icon { get; } = icon;
-            public UIButton Text { get; } = text;
         }
 
         private void ClosePanel()
@@ -862,13 +404,21 @@ namespace FavoriteCims.UI.Panels
             refreshTimer = RefreshInterval;
         }
 
-        private TRow CreateOwnedRow<TRow>() where TRow : CompactCitizenPanelRow
+        private CompactCitizenPanelRow CreateRow()
         {
-            var row = bodyRows.AddUIComponent<TRow>();
+            var row = bodyRows.AddUIComponent<ResidentialBuildingPanelRow>();
 
             row.BindOwner(rowContext);
 
             return row;
+        }
+
+        private void BindRow(CompactCitizenPanelRow row, OccupantListEntry entry)
+        {
+            var buildingRow = (ResidentialBuildingPanelRow)row;
+
+            buildingRow.OnBuilding = BuildingID.Building;
+            buildingRow.LocType = entry.Location;
         }
 
         private void RunWithRowsPaused(Action action)
@@ -885,142 +435,6 @@ namespace FavoriteCims.UI.Panels
             {
                 Wait = previouslyUpdating;
             }
-        }
-
-        private void RefreshWorkerSections()
-        {
-            if (workerSections == null)
-            {
-                return;
-            }
-
-            workerPlacements.Clear();
-
-            ushort buildingId = BuildingID.Building;
-
-            if (BuildingID.IsEmpty || BuildingID.Type != InstanceType.Building || buildingId == 0)
-            {
-                workerSections.Hide();
-                return;
-            }
-
-            // Call only after normal worker-row binding and stale-row cleanup.
-            foreach (var row in workerRows)
-            {
-                if (row == null || row.citizen == 0 || row.OnBuilding != buildingId)
-                {
-                    continue;
-                }
-
-                bool? isPresent = null;
-
-                if (BuildingPresenceService.TryRead(row.citizen, buildingId, out BuildingPresenceState presence))
-                {
-                    isPresent = presence == BuildingPresenceState.Present;
-                }
-
-                workerPlacements.Add(new RosterRowPlacement(row, isPresent));
-            }
-
-            workerSections.Apply(workerPlacements, FavCimsLang.Text("BuildingWorkersPresentTitle"), FavCimsLang.Text("BuildingWorkersAwayTitle"), FavCimsLang.Text("BuildingWorkersUnknownTitle"));
-        }
-
-        private void RefreshStudentSections()
-        {
-            if (studentSections == null)
-            {
-                return;
-            }
-
-            studentPlacements.Clear();
-
-            ushort buildingId = BuildingID.Building;
-
-            if (BuildingID.IsEmpty || BuildingID.Type != InstanceType.Building || buildingId == 0)
-            {
-                studentSections.Hide();
-                return;
-            }
-
-            bool isUniversity = FavCimsCore.IsUniversity(buildingId);
-
-            foreach (var row in studentRows)
-            {
-                if (row == null || row.citizen == 0 || row.OnBuilding != buildingId)
-                {
-                    continue;
-                }
-
-                bool? isPresent = null;
-
-                if (BuildingPresenceService.TryRead(row.citizen, buildingId, out BuildingPresenceState presence))
-                {
-                    isPresent = presence == BuildingPresenceState.Present;
-                }
-
-                studentPlacements.Add(new RosterRowPlacement(row, isPresent));
-            }
-
-            string presentTitle = isUniversity ? FavCimsLang.Text("BuildingUniversityStudentsPresentTitle") : FavCimsLang.Text("BuildingSchoolStudentsPresentTitle");
-            string awayTitle = isUniversity ? FavCimsLang.Text("BuildingUniversityStudentsAwayTitle") : FavCimsLang.Text("BuildingSchoolStudentsAwayTitle");
-
-            studentSections.Apply(studentPlacements, presentTitle, awayTitle, FavCimsLang.Text("BuildingStudentsUnknownTitle"));
-        }
-
-        private float MeasureVisibleBodyContentHeight()
-        {
-            float height = 0f;
-
-            foreach (UIComponent component in bodyRows.components)
-            {
-                if (component == null || !component.isVisible)
-                {
-                    continue;
-                }
-
-                height += component.height;
-            }
-
-            return height;
-        }
-
-        private void UnsubscribeCollapseHandlers()
-        {
-            if (workerSections != null && collapseChangedHandlers.Count > 0)
-            {
-                workerSections.SectionsChanged -= collapseChangedHandlers[0];
-            }
-
-            for (int i = 0; i < householdCollapses.Count; i++)
-            {
-                int handlerIndex = 1 + i;
-
-                if (handlerIndex < collapseChangedHandlers.Count)
-                {
-                    householdCollapses[i].StateChanged -= collapseChangedHandlers[handlerIndex];
-                }
-            }
-
-            int visitorHandlerIndex = 1 + householdCollapses.Count;
-
-            if (visitorCollapse != null && visitorHandlerIndex < collapseChangedHandlers.Count)
-            {
-                visitorCollapse.StateChanged -= collapseChangedHandlers[visitorHandlerIndex];
-            }
-
-            int hotelStartIndex = visitorHandlerIndex + 1;
-
-            for (int i = 0; i < hotelRoomCollapses.Count; i++)
-            {
-                int handlerIndex = hotelStartIndex + i;
-
-                if (handlerIndex < collapseChangedHandlers.Count)
-                {
-                    hotelRoomCollapses[i].StateChanged -= collapseChangedHandlers[handlerIndex];
-                }
-            }
-
-            collapseChangedHandlers.Clear();
         }
     }
 }

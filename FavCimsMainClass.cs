@@ -23,6 +23,10 @@ namespace FavoriteCims
 
         public static FamilyPanelTemplate[] Templates = new FamilyPanelTemplate[MaxTemplates];
 
+        // The occupant lists are created when they are opened for the first time, and shared by the info panels.
+        public static PeopleInsideBuildingsPanel BuildingPanel;
+        public static FavCimsVehiclePanelPT PublicTransportPanel;
+
         public static UIPanel FavCimsHumanPanel;
         public static UIPanel FavCimsTouristHumanPanel;
         public static UIPanel FavCimsHumanPassengerPanel;
@@ -423,6 +427,26 @@ namespace FavoriteCims
             return button;
         }
 
+        public static PeopleInsideBuildingsPanel GetOrCreateBuildingPanel()
+        {
+            if (BuildingPanel == null && FullScreenContainer != null)
+            {
+                BuildingPanel = FullScreenContainer.AddUIComponent<PeopleInsideBuildingsPanel>();
+            }
+
+            return BuildingPanel;
+        }
+
+        public static FavCimsVehiclePanelPT GetOrCreatePublicTransportPanel()
+        {
+            if (PublicTransportPanel == null && FullScreenContainer != null)
+            {
+                PublicTransportPanel = FullScreenContainer.AddUIComponent<FavCimsVehiclePanelPT>();
+            }
+
+            return PublicTransportPanel;
+        }
+
         private static TButton GetOrCreateButton<TButton>(UIPanel sourcePanel) where TButton : UIComponent
         {
             var existingButton = sourcePanel.GetComponentInChildren<TButton>();
@@ -439,6 +463,8 @@ namespace FavoriteCims
             {
                 DestroyWorldInfoButtons();
 
+                DestroyIfNotNull(BuildingPanel);
+                DestroyIfNotNull(PublicTransportPanel);
                 DestroyIfNotNull(FavCimsPanel);
                 DestroyIfNotNull(mainButton);
 
@@ -458,6 +484,8 @@ namespace FavoriteCims
             }
             finally
             {
+                BuildingPanel = null;
+                PublicTransportPanel = null;
                 FavCimsPanel = null;
                 mainButton = null;
                 FullScreenContainer = null;

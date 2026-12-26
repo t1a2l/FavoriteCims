@@ -13,8 +13,17 @@ namespace FavoriteCims.UI.Buttons
         public UIPanel RefPanel;
 
         private InstanceID buildingId = InstanceID.Empty;
-        private PeopleInsideBuildingsPanel buildingPanel;
         private bool initialized;
+
+        // The panel is shared with the buttons of the other info panels, only the button that opened it may close it.
+        private bool IsPanelOpen
+        {
+            get
+            {
+                var panel = FavCimsMainClass.BuildingPanel;
+                return panel != null && panel.isVisible && panel.RefPanel == RefPanel;
+            }
+        }
 
         public override void Start()
         {
@@ -34,18 +43,6 @@ namespace FavoriteCims.UI.Buttons
             }
 
             AlignTo(RefPanel, Alignment);
-
-            buildingPanel = FavCimsMainClass.FullScreenContainer.AddUIComponent<PeopleInsideBuildingsPanel>();
-
-            if (buildingPanel == null)
-            {
-                Utils.Debug.Warning("Cannot initialize PeopleInsideBuildingsButton: building panel could not be created.");
-                return;
-            }
-
-            buildingPanel.RefPanel = RefPanel;
-            buildingPanel.BuildingID = InstanceID.Empty;
-            buildingPanel.Hide();
 
             eventClick += OnButtonClicked;
 
@@ -67,7 +64,7 @@ namespace FavoriteCims.UI.Buttons
 
         private void RefreshState()
         {
-            if (FavCimsMainClass.UnLoading || !isVisible || RefPanel == null || buildingPanel == null)
+            if (FavCimsMainClass.UnLoading || !isVisible || RefPanel == null)
             {
                 DisableButton();
                 return;
@@ -79,7 +76,7 @@ namespace FavoriteCims.UI.Buttons
                 return;
             }
 
-            if (buildingPanel.isVisible && buildingPanel.BuildingID != selectedBuilding)
+            if (IsPanelOpen && FavCimsMainClass.BuildingPanel.BuildingID != selectedBuilding)
             {
                 CloseBuildingPanel();
             }
@@ -102,7 +99,7 @@ namespace FavoriteCims.UI.Buttons
 
             isEnabled = true;
 
-            if (buildingPanel.isVisible)
+            if (IsPanelOpen)
             {
                 if (!hasFocus)
                 {
@@ -233,30 +230,35 @@ namespace FavoriteCims.UI.Buttons
 
             RefreshState();
 
-            if (!isEnabled || buildingId.IsEmpty || buildingPanel == null)
+            if (!isEnabled || buildingId.IsEmpty)
             {
                 return;
             }
 
-            if (buildingPanel.isVisible)
+            if (IsPanelOpen)
             {
                 CloseBuildingPanel();
                 return;
             }
 
-            buildingPanel.BuildingID = buildingId;
-            buildingPanel.RefPanel = RefPanel;
-            buildingPanel.Show();
+            var panel = FavCimsMainClass.GetOrCreateBuildingPanel();
+
+            if (panel == null)
+            {
+                return;
+            }
+
+            panel.Open(buildingId, RefPanel);
 
             Focus();
         }
 
         private void CloseBuildingPanel()
         {
-            if (buildingPanel != null)
+            if (IsPanelOpen)
             {
-                buildingPanel.Hide();
-                buildingPanel.BuildingID = InstanceID.Empty;
+                FavCimsMainClass.BuildingPanel.Hide();
+                FavCimsMainClass.BuildingPanel.BuildingID = InstanceID.Empty;
             }
 
             if (hasFocus)
@@ -284,12 +286,6 @@ namespace FavoriteCims.UI.Buttons
         {
             initialized = false;
             eventClick -= OnButtonClicked;
-
-            if (buildingPanel != null)
-            {
-                Object.Destroy(buildingPanel.gameObject);
-                buildingPanel = null;
-            }
 
             base.OnDestroy();
         }

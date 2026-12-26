@@ -70,7 +70,6 @@ namespace FavoriteCims.UI.PanelsRows
                 height = 25f;
                 atlas = MyAtlas.FavCimsAtlas;
                 backgroundSprite = "BgRow1";
-                relativePosition = Vector3.zero;
 
                 CreateGenderControl();
                 CreateNameControl();

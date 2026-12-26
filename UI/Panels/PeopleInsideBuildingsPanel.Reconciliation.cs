@@ -1,9 +1,8 @@
 ﻿using System.Collections.Generic;
+using ColossalFramework;
 using ColossalFramework.UI;
-using FavoriteCims.UI.PanelsRows;
 using FavoriteCims.Utils;
 using FavoriteCims.Utils.Services;
-using UnityEngine;
 
 namespace FavoriteCims.UI.Panels
 {
@@ -11,109 +10,27 @@ namespace FavoriteCims.UI.Panels
     {
         private void RefreshFromSnapshot(BuildingOccupantsSnapshot snapshot)
         {
-            var currentOccupants = new HashSet<uint>();
             titleBuildingName.text = snapshot.Title;
-            int householdCount = 0;
 
-            foreach (var household in snapshot.ResidentGroups)
+            var entries = new List<OccupantListEntry>();
+
+            AddHouseholds(entries, snapshot);
+            AddWorkers(entries, snapshot);
+            AddStudents(entries, snapshot);
+            AddVisitors(entries, snapshot);
+            AddHotelRooms(entries, snapshot);
+
+            CimsOnBuilding.Clear();
+
+            foreach (var entry in entries)
             {
-                if (householdCount >= MaxHouseHolds) break;
-                if (household.Members.Count == 0) continue;
-
-                int baseRow = householdCount * CitizensPerUnit;
-
-                residentialPanels[householdCount].Show();
-                residentialPanelIcons[householdCount].normalFgSprite = "HomeIcon";
-                residentialPanelTexts[householdCount].text = FavCimsLang.Text("BuildingHouseholdTitle") + " " + (householdCount + 1);
-
-                var householdRows = new List<UIComponent>();
-
-                for (int slot = 0; slot < CitizensPerUnit; slot++)
+                if (!entry.IsHeader)
                 {
-                    var row = residentialRows[baseRow + slot];
-                    if (slot >= household.Members.Count || household.Members[slot].CitizenId == 0 || currentOccupants.Contains(household.Members[slot].CitizenId))
-                    {
-                        if (row != null) ResetBuildingRow(row);
-                        continue;
-                    }
-                    AssignBuildingRow(row, household.Members[slot].CitizenId, Citizen.Location.Home, currentOccupants);
-                    householdRows.Add(row);
-                }
-
-                householdCollapses[householdCount].SetRows(householdRows);
-
-                householdCount++;
-            }
-
-            ResetBuildingRowsFrom(residentialRows, householdCount * CitizensPerUnit);
-
-            int workersUsed = BindBuildingSection(snapshot.Workers, workerRows, 0, Citizen.Location.Work, currentOccupants);
-            ResetBuildingRowsFrom(workerRows, workersUsed);
-
-            int studentsUsed = BindBuildingSection(snapshot.Students, studentRows, 0, Citizen.Location.Work, currentOccupants);
-            ResetBuildingRowsFrom(studentRows, studentsUsed);
-
-            int visitorsUsed = BindBuildingSection(snapshot.Visitors, visitorRows, 0, Citizen.Location.Visit, currentOccupants);
-            ResetBuildingRowsFrom(visitorRows, visitorsUsed);
-
-            int hotelUsed = BindBuildingSection(snapshot.HotelGuests, hotelRoomRows, 0, Citizen.Location.Hotel, currentOccupants);
-            ResetBuildingRowsFrom(hotelRoomRows, hotelUsed);
-
-            for (int i = 0; i < hotelUsed; i++)
-            {
-                int baseRow = i * CitizensPerUnit;
-
-                hotelRoomCollapses[i].SetRows(TakeRows(hotelRoomRows, baseRow, Mathf.Min(CitizensPerUnit, hotelUsed - baseRow)));
-            }
-
-            for (int i = 0; i < hotelUsed; i++)
-            {
-                hotelRoomIcons[i].normalFgSprite = "HomeIcon";
-                hotelRoomTexts[i].text = FavCimsLang.Text("BuildingHotelRoomTitle") + " " + (i + 1);
-            }
-
-            UpdateGroupVisibility(snapshot, householdCount, hotelUsed);
-            RemoveFormerOccupants(currentOccupants);
-
-            // Apply collapse visibility only after binding and cleanup.
-            for (int i = 0; i < householdCollapses.Count; i++)
-            {
-                if (i >= householdCount)
-                {
-                    householdCollapses[i].ClearRows(raiseEvent: false);
-                    continue;
-                }
-
-                var rows = new List<UIComponent>();
-
-                int baseRow = i * CitizensPerUnit;
-
-                for (int slot = 0; slot < CitizensPerUnit; slot++)
-                {
-                    var row = residentialRows[baseRow + slot];
-
-                    if (row != null && row.citizen != 0 && row.OnBuilding == BuildingID.Building)
-                    {
-                        rows.Add(row);
-                    }
-                }
-
-                householdCollapses[i].SetRows(rows, raiseEvent: false);
-            }
-
-            visitorCollapse.SetRows(TakeRows(visitorRows, visitorsUsed),  raiseEvent: false);
-
-            for (int i = 0; i < hotelRoomCollapses.Count; i++)
-            {
-                if (i < hotelUsed)
-                {
-                    hotelRoomCollapses[i].SetRows([hotelRoomRows[i]], raiseEvent: false);
-                }
-                else
-                {
-                    hotelRoomCollapses[i].ClearRows(raiseEvent: false);
+                    CimsOnBuilding[entry.CitizenId] = BuildingID.Building;
                 }
             }
+
+            occupantList.SetEntries(entries);
 
             WorkersCount = snapshot.PresentWorkerCount;
             StudentsCount = snapshot.PresentStudentCount;
@@ -121,68 +38,80 @@ namespace FavoriteCims.UI.Panels
             HotelGuestsCount = snapshot.RegisteredHotelGuestCount;
         }
 
-        private int BindBuildingSection<TRow>(List<BuildingOccupant> occupants, TRow[] rows, int firstRow, Citizen.Location location, HashSet<uint> currentOccupants) where TRow : ResidentialBuildingPanelRow
+        private static void AddHouseholds(List<OccupantListEntry> entries, BuildingOccupantsSnapshot snapshot)
         {
-            int used = firstRow;
+            int householdCount = 0;
+
+            foreach (var household in snapshot.ResidentGroups)
+            {
+                if (household.Members.Count == 0) continue;
+
+                string sectionKey = "Household" + householdCount;
+                householdCount++;
+
+                entries.Add(OccupantListEntry.Header(sectionKey, MyAtlas.FavCimsAtlas, "HomeIcon", FavCimsLang.Text("BuildingHouseholdTitle") + " " + householdCount));
+                AddOccupants(entries, sectionKey, household.Members, Citizen.Location.Home);
+            }
+        }
+
+        private static void AddWorkers(List<OccupantListEntry> entries, BuildingOccupantsSnapshot snapshot)
+        {
+            RosterSectionsLayout.AddSections(entries, "Workers", snapshot.Workers, Citizen.Location.Work, MyAtlas.FavCimsAtlas, "WorkersIcon",
+                FavCimsLang.Text("BuildingWorkersPresentTitle"), FavCimsLang.Text("BuildingWorkersAwayTitle"), FavCimsLang.Text("BuildingWorkersUnknownTitle"));
+        }
+
+        private void AddStudents(List<OccupantListEntry> entries, BuildingOccupantsSnapshot snapshot)
+        {
+            bool isUniversity = FavCimsCore.IsUniversity(BuildingID.Building);
+
+            string presentTitle = FavCimsLang.Text(isUniversity ? "BuildingUniversityStudentsPresentTitle" : "BuildingSchoolStudentsPresentTitle");
+            string awayTitle = FavCimsLang.Text(isUniversity ? "BuildingUniversityStudentsAwayTitle" : "BuildingSchoolStudentsAwayTitle");
+
+            RosterSectionsLayout.AddSections(entries, "Students", snapshot.Students, Citizen.Location.Work, UIView.GetAView().defaultAtlas, "IconPolicySchoolsOut",
+                presentTitle, awayTitle, FavCimsLang.Text("BuildingStudentsUnknownTitle"));
+        }
+
+        private void AddVisitors(List<OccupantListEntry> entries, BuildingOccupantsSnapshot snapshot)
+        {
+            if (!snapshot.HasVisitors)
+            {
+                return;
+            }
+
+            entries.Add(CreateVisitorHeader("Visitors"));
+            AddOccupants(entries, "Visitors", snapshot.Visitors, Citizen.Location.Visit);
+        }
+
+        private static void AddHotelRooms(List<OccupantListEntry> entries, BuildingOccupantsSnapshot snapshot)
+        {
+            for (int i = 0; i < snapshot.HotelGuests.Count; i++)
+            {
+                var guest = snapshot.HotelGuests[i];
+                string sectionKey = "HotelRoom" + i;
+
+                entries.Add(OccupantListEntry.Header(sectionKey, MyAtlas.FavCimsAtlas, "HomeIcon", FavCimsLang.Text(GetHotelRoomTitleKey(guest.UnitId)) + " " + (i + 1)));
+                entries.Add(OccupantListEntry.Occupant(sectionKey, guest.CitizenId, Citizen.Location.Hotel));
+            }
+        }
+
+        private static void AddOccupants(List<OccupantListEntry> entries, string sectionKey, List<BuildingOccupant> occupants, Citizen.Location location)
+        {
             foreach (var occupant in occupants)
             {
-                if (used >= rows.Length) break;
-                if (occupant.CitizenId == 0 || currentOccupants.Contains(occupant.CitizenId)) continue;
-                if (rows[used] == null) continue;
-                AssignBuildingRow(rows[used], occupant.CitizenId, location, currentOccupants);
-                used++;
+                entries.Add(OccupantListEntry.Occupant(sectionKey, occupant.CitizenId, location));
             }
-            return used;
         }
 
-        private void ResetBuildingRowsFrom<TRow>(TRow[] rows, int firstUnused) where TRow : ResidentialBuildingPanelRow
+        // CombinedAIS and Real Time keep the room type in the goods value of the hotel units, it is 0 without them.
+        private static string GetHotelRoomTitleKey(uint unitId)
         {
-            for (int i = firstUnused; i < rows.Length; i++)
+            return Singleton<CitizenManager>.instance.m_units.m_buffer[(int)unitId].m_goods switch
             {
-                var row = rows[i];
-                if (row != null && (row.citizen != 0 || row.isVisible)) ResetBuildingRow(row);
-            }
-        }
-
-        private void UpdateGroupVisibility(BuildingOccupantsSnapshot snapshot, int householdCount, int hotelRowCount)
-        {
-            for (int i = 0; i < MaxHouseHolds; i++)
-            { 
-                residentialPanels[i].isVisible = i < householdCount; 
-            }
-
-            workersPanel.isVisible = snapshot.HasWorkers;
-            workersPanelIcon.normalFgSprite = "WorkersIcon";
-            workersPanelText.text = FavCimsLang.Text(snapshot.HasWorkers ? "BuildingWorkersTitle" : "BuildingNoWorkersStatus");
-
-            studentsPanel.isVisible = snapshot.HasStudents;
-            UpdateStudentHeader(snapshot);
-
-            visitorsPanel.isVisible = snapshot.HasVisitors;
-            UpdateVisitorHeader(snapshot);
-
-            for (int i = 0; i < MaxHotelRooms; i++)
-            { 
-                hotelRoomPanels[i].isVisible = i < hotelRowCount; 
-            }
-        }
-
-        private static IEnumerable<UIComponent> TakeRows(UIComponent[] rows, int count)
-        {
-            for (int i = 0; i < count && i < rows.Length; i++)
-            {
-                yield return rows[i];
-            }
-        }
-
-        private static IEnumerable<UIComponent> TakeRows(UIComponent[] rows, int startIndex, int count)
-        {
-            int end = Mathf.Min(rows.Length, startIndex + count);
-
-            for (int i = startIndex; i < end; i++)
-            {
-                yield return rows[i];
-            }
+                1 => "BuildingHotelStandardRoomTitle",
+                2 => "BuildingHotelComfortRoomTitle",
+                3 => "BuildingHotelSuiteTitle",
+                _ => "BuildingHotelRoomTitle",
+            };
         }
     }
 }
